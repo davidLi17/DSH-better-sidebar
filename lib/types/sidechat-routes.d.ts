@@ -1,3 +1,4 @@
+import type { SidebarSurfaceApi } from './sidechat-core.ts';
 import { type ImageAttachmentLimits, type ImageAttachmentRef } from './sidechat-images.ts';
 import type { Context } from './context-types.ts';
 import { SIDE_INJECTION_SOURCE_KIND, type SidechatLiveEvent, type SidechatLogEvent, type SidechatModelCatalog, type SidechatModelSelection, type SidechatPendingInput, type SidechatThreadInfo } from './sidechat-core.ts';
@@ -93,4 +94,6 @@ export declare function sidechatPromptBodyLimit(ctx: Context): number;
  *  @param ctx - host plugin context.
  *  @param live - the live assistant stream buffer; absent only in tests that
  *    never exercise streaming (then every `live` response is empty). */
+/** RC.2 owns the fold in SessionStore; 0.2 exposed it from Session. */
+export declare function hostSidechatSurface(): SidebarSurfaceApi;
 export declare function buildSidechatApi(ctx: Context, live?: AssistantLiveBuffer): SidechatRoutes;

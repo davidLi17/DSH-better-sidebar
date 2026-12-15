@@ -23,7 +23,10 @@
 import type { SidebarHistoryEntry, SidebarSessionSummary } from './context-types.ts'
 import { sidechatImages, type ImageAttachmentRef } from './sidechat-images.ts'
 import type { AssistantLiveChunk } from './assistant-live.ts'
-import { foldSurface, isSurfaceEligibleType } from '@deepseek-ai/dsh-session/surface'
+export interface SidebarSurfaceApi {
+  foldSurface: typeof import('@deepseek-ai/dsh-session').foldSurface
+  isSurfaceEligibleType: (type: string) => boolean
+}
 
 /** The durable thread-label prefix (also the row filter in the client list). */
 export const SIDE_LABEL_PREFIX = 'Side: '
@@ -299,7 +302,7 @@ const SNAPSHOT_TOTAL_CAP = 8000
  * @param events - the parent's log (live or persisted).
  * @returns the rebased log, or undefined when the full copy is required.
  */
-function compactionTail(events: readonly SidechatLogEvent[]): SidechatLogEvent[] | undefined {
+function compactionTail(events: readonly SidechatLogEvent[], {foldSurface, isSurfaceEligibleType}: SidebarSurfaceApi): SidechatLogEvent[] | undefined {
   const cut = lastCheckpointIndex(events)
   if (cut === undefined) return undefined
   const checkpoint = events[cut]
@@ -521,7 +524,7 @@ function compactionTail(events: readonly SidechatLogEvent[]): SidechatLogEvent[]
   } catch {
     return undefined
   }
-  if (!turnSequenceValid(seed)) return undefined
+  if (!turnSequenceValid(seed, isSurfaceEligibleType)) return undefined
   if (!inboxSplicesValid(seed)) return undefined
   if (!bracketsValid(seed)) return undefined
   return seed
@@ -609,7 +612,7 @@ function inboxSplicesValid(seed: readonly SeedEvent[]): boolean {
  * caller closes it. This is a core mirror, not the full host contract;
  * anything it cannot prove falls back to the full copy.
  */
-function turnSequenceValid(seed: readonly SeedEvent[]): boolean {
+function turnSequenceValid(seed: readonly SeedEvent[], isSurfaceEligibleType: SidebarSurfaceApi['isSurfaceEligibleType']): boolean {
   let nextTurn = 1
   let nextStep = 1
   let openTurn: number | undefined
@@ -1036,10 +1039,11 @@ function rebaseEvent(
  */
 export function buildSidechatInheritance(
   events: readonly SidechatLogEvent[],
-  live: readonly AssistantLiveChunk[] = [],
+  live: readonly AssistantLiveChunk[],
+  surface: SidebarSurfaceApi,
 ): SidechatInheritance {
   if (events.length === 0) return { seed: [], snapshot: null }
-  const trimmed = compactionTail(events)
+  const trimmed = compactionTail(events, surface)
   const log = trimmed ?? events
   const boundary = lastTurnBoundary(log)
   if (boundary < 0 || log[boundary]?.type === 'turn/end') {

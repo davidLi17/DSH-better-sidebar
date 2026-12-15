@@ -21,6 +21,9 @@
  * - a cold thread (DSH restart, or a closed thread) is resumed with
  *   AgentRegistry.resume, composing the preset the child recorded.
  */
+import { createRequire } from 'node:module'
+import * as sessionApi from '@deepseek-ai/dsh-session'
+import type { SidebarSurfaceApi } from './sidechat-core.ts'
 import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import { sidechatImages, SIDECHAT_IMAGE_TYPES, type ImageAttachmentLimits, type ImageAttachmentRef, type PromptContentPart } from './sidechat-images.ts'
 import { randomUUID } from 'node:crypto'
@@ -598,6 +601,15 @@ async function modelCatalogOf(ctx: Context): Promise<SidechatModelCatalog> {
  *  @param ctx - host plugin context.
  *  @param live - the live assistant stream buffer; absent only in tests that
  *    never exercise streaming (then every `live` response is empty). */
+/** RC.2 owns the fold in SessionStore; 0.2 exposed it from Session. */
+export function hostSidechatSurface(): SidebarSurfaceApi {
+  const { isSurfaceEligibleType } = sessionApi
+  if (typeof sessionApi.foldSurface === 'function') return { foldSurface: sessionApi.foldSurface, isSurfaceEligibleType }
+  const modern = createRequire(import.meta.url)('@deepseek-ai/dsh-session-store') as { foldSurface?: SidebarSurfaceApi['foldSurface'] }
+  if (typeof modern.foldSurface !== 'function') throw new Error('dsh-better-sidebar: missing host surface fold')
+  return { foldSurface: modern.foldSurface, isSurfaceEligibleType }
+}
+
 export function buildSidechatApi(ctx: Context, live?: AssistantLiveBuffer): SidechatRoutes {
   return {
     'sidechat.start': async (payload: unknown) => {
@@ -629,6 +641,7 @@ export function buildSidechatApi(ctx: Context, live?: AssistantLiveBuffer): Side
       const inheritance = buildSidechatInheritance(
         parentSession.snapshotEvents() as unknown as readonly SidechatLogEvent[],
         live?.chunksFor(sessionId) ?? [],
+        hostSidechatSurface(),
       )
       const { agentPreset, setup } = await composeChildSetup(
         ctx,

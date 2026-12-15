@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto'
 import { stat, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Context, SidebarHttpRequest, SidebarHttpResponse } from './context-types.ts'
+import type { Context, SidebarHttpRequest, SidebarHttpResponse, SidebarRequestFence, SidebarWebPeer } from './context-types.ts'
 
 /** The chunk names the client may request (mirror of src/client/chunk-loader.ts). */
 export const CHUNK_NAMES = ['editor', 'mermaid', 'locale', 'terminal'] as const
@@ -71,11 +71,11 @@ async function etagOf(name: ChunkName, chunkDir: string): Promise<{ etag: string
  * chunk scripts live in (overridable for tests).
  */
 export function createBundleRouteHandler(
-  fence: (req: SidebarHttpRequest) => boolean,
+  fence: SidebarRequestFence,
   chunkDir: string = LIB_DIR,
-): (req: SidebarHttpRequest, res: SidebarHttpResponse) => Promise<void> {
-  return async (req, res): Promise<void> => {
-    if (!fence(req)) {
+): (req: SidebarHttpRequest, res: SidebarHttpResponse, peer?: SidebarWebPeer) => Promise<void> {
+  return async (req, res, peer): Promise<void> => {
+    if (!fence(req, peer)) {
       res.writeHead(403)
       res.end('forbidden')
       return
@@ -136,10 +136,11 @@ export function createBundleRouteHandler(
 }
 
 /** Register the /sidebar/bundle route (disposed with the fiber). */
-export function registerBundleRoute(ctx: Context, fence: (req: SidebarHttpRequest) => boolean): () => void {
+export function registerBundleRoute(ctx: Context, fence: SidebarRequestFence): () => void {
   return ctx.webServer.register({
     kind: 'prefix',
     path: '/sidebar/bundle',
+    auth: 'required',
     handler: createBundleRouteHandler(fence),
   })
 }

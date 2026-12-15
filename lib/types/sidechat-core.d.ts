@@ -23,6 +23,10 @@
 import type { SidebarHistoryEntry, SidebarSessionSummary } from './context-types.ts';
 import { type ImageAttachmentRef } from './sidechat-images.ts';
 import type { AssistantLiveChunk } from './assistant-live.ts';
+export interface SidebarSurfaceApi {
+    foldSurface: typeof import('@deepseek-ai/dsh-session').foldSurface;
+    isSurfaceEligibleType: (type: string) => boolean;
+}
 /** The durable thread-label prefix (also the row filter in the client list). */
 export declare const SIDE_LABEL_PREFIX = "Side: ";
 /** The pinned label of a freshly created thread that no prompt has reached
@@ -138,7 +142,7 @@ export declare function hasDanglingToolCall(events: readonly SidechatLogEvent[],
  * @param live - the parent's in-flight stream chunks (DSH 0.1.5+ publishes
  *   them outside the log); used only by the snapshot fallback.
  */
-export declare function buildSidechatInheritance(events: readonly SidechatLogEvent[], live?: readonly AssistantLiveChunk[]): SidechatInheritance;
+export declare function buildSidechatInheritance(events: readonly SidechatLogEvent[], live: readonly AssistantLiveChunk[], surface: SidebarSurfaceApi): SidechatInheritance;
 /**
  * Structured text snapshot of the parent's OPEN turn (from its `turn/start`
  * to the log tail): the assistant/reasoning output so far and the tool

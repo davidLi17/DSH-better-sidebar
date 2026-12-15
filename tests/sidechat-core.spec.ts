@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest'
 import { createToolResultMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { SidebarHistoryEntry, SidebarSessionEvent, SidebarSessionSummary } from '../src/context-types.ts'
 import type { AssistantLiveChunk } from '../src/assistant-live.ts'
+import { buildSidechatInheritance } from './host-sidechat-surface.ts'
 import {
   boundaryDelivered,
   buildOpenTurnSnapshot,
-  buildSidechatInheritance,
   effectiveModelSelection,
   hasDanglingToolCall,
   inheritedPendingIds,
