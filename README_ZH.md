@@ -1,6 +1,6 @@
 # dsh-better-sidebar
 
-> **LHG 定制版 26.12.15-lhg**：本 fork 增加 LHG Utils「加入到侧边对话」联动与侧聊图片输入。安装/更新请使用本仓库 Git 地址 `https://github.com/davidLi17/DSH-better-sidebar.git#main`，不要使用下面上游文档中的 npm `latest`。两个插件仍独立安装；本仓库已包含构建产物，不需要安装时运行构建脚本。支持官方 DSH 0.3.0-rc.2 Web，保留原先兼容的 0.2.x 宿主。
+> **LHG 定制版 26.12.17-lhg**：本 fork 增加 LHG Utils「加入到侧边对话」联动与侧聊图片输入。安装/更新请使用本仓库 Git 地址 `https://github.com/davidLi17/DSH-better-sidebar.git#main`，不要使用下面上游文档中的 npm `latest`。两个插件仍独立安装；本仓库已包含构建产物，不需要安装时运行构建脚本。支持官方 DSH 0.3.0-rc.2 / 0.3.0-rc.3 Web，保留原先兼容的 0.2.x 宿主。
 
 
 <div align="center">
