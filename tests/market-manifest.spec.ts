@@ -122,7 +122,7 @@ describe('DSH community-market manifest compatibility', () => {
     const peers = pkg.peerDependencies ?? {}
     const dshPeers = Object.keys(peers).filter(name => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'))
     expect(dshPeers.length).toBeGreaterThan(10)
-    const candidates = '0.3.0-rc.2 || 0.3.0-rc.3'
+    const candidates = '0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4'
     for (const name of dshPeers) {
       const expected = name === '@deepseek-ai/dsh-session-store'
         ? candidates

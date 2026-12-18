@@ -1,6 +1,6 @@
 # dsh-better-sidebar
 
-> **LHG fork 26.12.17-lhg**: Adds the optional LHG Utils selected-text draft handoff and Side Chat image input. Install/update from `https://github.com/davidLi17/DSH-better-sidebar.git#main`, not the upstream npm `latest` instructions below. Keep LHG Utils and Better Sidebar as separate plugins. Built outputs are committed; no install-time build scripts are required. Supports the official DSH 0.3.0-rc.2 / 0.3.0-rc.3 Web profile alongside the existing compatible 0.2.x releases.
+> **LHG fork 26.12.18-lhg**: Adds the optional LHG Utils selected-text draft handoff and Side Chat image input. Install/update from `https://github.com/davidLi17/DSH-better-sidebar.git#main`, not the upstream npm `latest` instructions below. Keep LHG Utils and Better Sidebar as separate plugins. Built outputs are committed; no install-time build scripts are required. Supports the official DSH 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4 Web profile alongside the existing compatible 0.2.x releases.
 
 
 <div align="center">
