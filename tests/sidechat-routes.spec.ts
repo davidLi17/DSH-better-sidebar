@@ -122,6 +122,7 @@ function happyServices(parent: AgentLike | undefined, child: AgentLike) {
 /** A context serving the optional services the routes read via ctx.get. */
 function ctxWith(services: {
   agents?: unknown
+  sessionData?: unknown
   agentPresets?: unknown
   sessionTitle?: unknown
   sessionPersistence?: unknown
@@ -131,6 +132,7 @@ function ctxWith(services: {
   attachments?: unknown
 }): Context {
   const table: Record<string, unknown> = {
+    ...(services.sessionData === undefined ? {} : { sessionData: services.sessionData }),
     ...(services.attachments === undefined ? {} : { attachments: services.attachments }),
     ...(services.workingDirectory === undefined ? {} : { workingDirectory: services.workingDirectory }),
     ...(services.agents === undefined ? {} : { agents: services.agents }),
@@ -154,6 +156,43 @@ function ev(type: string, seq: number, data: Record<string, unknown> = {}): { ty
 }
 
 describe('sidechat.start', () => {
+  it('passes seeded data to createFromData without prompting or calling the empty-session factory', async () => {
+    const child = agent('child')
+    const services = happyServices(agent('parent'), child)
+    const data = { close: vi.fn() }
+    const create = vi.fn(async (_id: string, _meta: unknown, _options: { signal: AbortSignal }) => data)
+    const createFromData = vi.fn(async () => ({ agent: child, dispose: vi.fn() }))
+    const api = buildSidechatApi(ctxWith({
+      ...services, sessionData: { create }, agents: { ...services.agents, createFromData },
+    }))
+    const { childId } = await api['sidechat.start']({ sessionId: 'parent' })
+    expect(create).toHaveBeenCalledWith(childId, expect.objectContaining({
+      isSeeded: true, parentSession: 'parent', origin: 'subagent', agentPreset: 'preset-a',
+    }), expect.objectContaining({
+      seed: [expect.objectContaining({ type: 'subagent/descriptor', seq: 0 })],
+      inheritedEventCount: 1,
+    }))
+    expect(createFromData).toHaveBeenCalledWith(data, {
+      signal: create.mock.calls[0]![2].signal, setup: expect.any(Function),
+      agentOptions: { provider: 'test', model: 'model-x' },
+    })
+    expect(services.create).not.toHaveBeenCalled()
+    expect(child.inbox.clear).toHaveBeenCalledOnce()
+    expect(child.followup).not.toHaveBeenCalled()
+    expect(data.close).not.toHaveBeenCalled()
+  })
+
+  it('never retries an owned seed as a fresh thread after startup fails', async () => {
+    const services = happyServices(agent('parent'), agent('child'))
+    const createFromData = vi.fn().mockRejectedValue(new Error('startup failed'))
+    const api = buildSidechatApi(ctxWith({
+      ...services, sessionData: { create: vi.fn().mockResolvedValue({}) },
+      agents: { ...services.agents, createFromData },
+    }))
+    await expect(api['sidechat.start']({ sessionId: 'parent' })).rejects.toThrow('startup failed')
+    expect(services.create).not.toHaveBeenCalled()
+  })
+
   it('creates a sidechat in the current execution directory, not the original header cwd', async () => {
     const parent = agent('parent')
     const services = happyServices(parent, agent('child'))

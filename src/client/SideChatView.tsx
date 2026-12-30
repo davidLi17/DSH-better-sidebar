@@ -286,7 +286,8 @@ interface ArchivedSessionsFace {
   }
 }
 
-interface ArchiveSessionFace {
+interface WorkspaceSessionFace {
+  openSession?: (sessionId: string) => void
   archiveSession?: (sessionId: string, options: { stopActivity: boolean }) => Promise<void>
 }
 
@@ -1485,12 +1486,20 @@ export function SideChatView(props: {
       const newId = await ctx.sessions.fork({ sessionId: threadId, increaseTitle: true })
       if (generation !== bindingGeneration.current) return
       const title = summary === undefined ? '' : threadDisplayTitle(summary.displayTitle).trim()
-      const binding = ctx.sessions.binding?.(newId)
-      if (binding !== undefined && title !== '') {
-        await binding.session.rename(title)
+      if (title !== '') {
+        // A newly forked row is catalogued but may have no live binding.
+        if (ctx.sessions.using !== undefined) {
+          const result = await ctx.sessions.using(newId, { source: 'workspaceOperation' },
+            reference => reference.binding.session.rename(title))
+          if (!result.ok) throw new Error(result.error.message)
+        } else {
+          await ctx.sessions.binding?.(newId)?.session.rename(title)
+        }
       }
       if (generation !== bindingGeneration.current) return
-      ctx.sessions.open?.(newId)
+      const workspace = ctx.get('uiWorkspace') as unknown as WorkspaceSessionFace | undefined
+      if (workspace?.openSession !== undefined) workspace.openSession(newId)
+      else ctx.sessions.open?.(newId)
       setSaved(true)
     } catch (cause) {
       if (generation !== bindingGeneration.current) return
@@ -1512,7 +1521,7 @@ export function SideChatView(props: {
     setSaved(false)
     const generation = bindingGeneration.current
     try {
-      const service = ctx.get('uiWorkspace') as unknown as ArchiveSessionFace | undefined
+      const service = ctx.get('uiWorkspace') as unknown as WorkspaceSessionFace | undefined
       if (service?.archiveSession === undefined) throw new Error('the workspace service is unavailable')
       await service.archiveSession(threadId, { stopActivity: true })
       if (generation !== bindingGeneration.current) return

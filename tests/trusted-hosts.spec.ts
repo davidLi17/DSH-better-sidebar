@@ -134,14 +134,33 @@ describe('native Connection admission', () => {
     }
   })
 
-  it('has no old-host fallback when native admission is missing', async () => {
+  it('accepts only a live owner peer and never falls back to connection for other peers', async () => {
+    const mounted = mount()
+    try {
+      const route = mounted.routes.find(route => route.path === '/sidebar/api')!
+      expect(route.auth).toBe('required')
+      for (const [kind, aborted, status] of [['owner', false, 200], ['guest', false, 403], ['owner', true, 403]] as const) {
+        const input = request('/sidebar/api/session.cwd')
+        const { res, out } = response()
+        const controller = new AbortController()
+        if (aborted) controller.abort()
+        await route.handler(input.req, res, { principal: { kind }, signal: controller.signal })
+        expect(out.status).toBe(status)
+        expect(input.reads()).toBe(status === 200 ? 1 : 0)
+      }
+    } finally {
+      mounted.cleanup()
+    }
+  })
+
+  it('refuses the request before reading when both admission mechanisms are missing', async () => {
     const mounted = mount()
     try {
       Reflect.deleteProperty(mounted.connection, 'requestRejection')
       const input = request('/sidebar/api/session.cwd')
       const { res, out } = response()
-      await expect(mounted.routes.find(route => route.path === '/sidebar/api')!.handler(input.req, res)).rejects.toThrow(TypeError)
-      expect(out.status).toBe(0)
+      await mounted.routes.find(route => route.path === '/sidebar/api')!.handler(input.req, res)
+      expect(out.status).toBe(403)
       expect(input.reads()).toBe(0)
     } finally {
       mounted.cleanup()

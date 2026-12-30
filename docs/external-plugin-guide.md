@@ -1,6 +1,6 @@
 # 外部插件接入指南：基于 dsh-better-sidebar 实现新页面
 
-> **LHG fork 26.11.13-lhg**：当前基线 DSH 0.2.2-rc.1，`SIDEBAR_SERVICE_VERSION` 同步为 `26.11.13-lhg`。公开侧栏服务与选区草稿/图片 API 不变。侧聊模型选择已迁移为宿主 `agent.model`；以下 v0.28.0 版本说明保留作上游历史参考。适配记录见 [2026-11-10 记录](plans/2026-11-10-dsh-0.2.2-rc.1-adaptation.md)。
+> **LHG fork 26.12.30-lhg** 支持 DSH 0.4.1-alpha.1，保留原有 0.2.x 与 0.3.0-rc.2 至 rc.5 兼容范围。`SIDEBAR_SERVICE_VERSION` 同步为 `26.12.30-lhg`，公开侧栏服务、选区草稿和图片接口不变。侧聊模型选择使用宿主 `agent.model`。以下 v0.28.0 版本说明保留作上游历史参考。
 
 > 面向 **消费插件开发者**：如何让你的插件向 better-sidebar 注册新的侧边栏页面（tab）和文件类型预览器。
 >

@@ -19,7 +19,7 @@ import { createElement, StrictMode } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from './test-utils.ts'
 import { deliverSidechatDraft } from '../src/client/sidechat-draft-bridge.ts'
-import { SideChatView } from '../src/client/SideChatView.tsx'
+import { consumeSidechatSeed, SideChatView } from '../src/client/SideChatView.tsx'
 import { attachLocale } from '../src/client/locales.ts'
 import type { Context, SidebarSessionList } from '../src/context-types.ts'
 import type { SidebarTab } from '../src/client/state.ts'
@@ -643,6 +643,54 @@ describe('SideChatView rendering', () => {
     const connected = renderRoot(createElement(SideChatView, viewProps(makeCtx(threadStore(), connection))))
     expect(connected.container.textContent ?? '').not.toContain('连接已断开')
     connected.unmount()
+  })
+})
+
+it('reopens a listed side thread without creating one or showing archived and unrelated sessions', async () => {
+  const host = makeArchiveHost(['hidden'])
+  const store = threadStore()
+  const props = viewProps(makeArchiveCtx(store, host))
+  const { container, unmount } = renderRoot(createElement(SideChatView, props))
+  const initial = store.getSnapshot()
+  const row = { origin: 'subagent' as const, parentId: 'root', running: false }
+  await act(async () => {
+    store.set({ ...initial, byId: {
+      ...initial.byId,
+      t2: { ...row, id: 't2', displayTitle: 'Side: 线程二' },
+      hidden: { ...row, id: 'hidden', displayTitle: 'Side: 已归档' },
+      other: { ...row, id: 'other', parentId: 'another', displayTitle: 'Side: 其他会话' },
+      task: { ...row, id: 'task', displayTitle: '普通任务' },
+    } })
+  })
+  await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="切换线程 / 新建"]')!.click() })
+  const items = [...document.body.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')]
+  expect(items.map(item => item.textContent)).toEqual(['新建对话', '线程一', '线程二'])
+  await act(async () => { items[2]!.click() })
+  expect(consumeSidechatSeed()).toBe('t2')
+  expect(host.betterSidebar.openTab).toHaveBeenCalledWith({ type: 'sidechat' }, props.scope)
+  expect(startCalls).toBe(0)
+  unmount()
+})
+
+describe('SideChatView save', () => {
+  it.each([true, false])('renames and opens the saved fork (workspace navigation: %s)', async modern => {
+    const ctx = makeCtx(threadStore())
+    const rename = vi.fn(async () => ({ ok: true as const }))
+    const binding = { session: { rename } }
+    const fork = vi.fn(async () => 'saved')
+    const openSession = vi.fn()
+    const using = vi.fn(async (_id, _options, run) => run({ binding }))
+    const get = ctx.get.bind(ctx)
+    Object.assign(ctx.sessions, modern ? { fork, using } : { fork, binding: () => binding, open: openSession })
+    if (modern) Object.assign(ctx, { get: (key: string) => key === 'uiWorkspace' ? { openSession } : get(key) })
+    const { container, unmount } = renderRoot(createElement(SideChatView, viewProps(ctx)))
+    await act(async () => {})
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="保存为新会话"]')!.click() })
+    expect(fork).toHaveBeenCalledWith({ sessionId: 't1', increaseTitle: true })
+    if (modern) expect(using).toHaveBeenCalledWith('saved', { source: 'workspaceOperation' }, expect.any(Function))
+    expect(rename).toHaveBeenCalledWith('线程一')
+    expect(openSession).toHaveBeenCalledWith('saved')
+    unmount()
   })
 })
 

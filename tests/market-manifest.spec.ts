@@ -36,7 +36,7 @@ const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
   version: string
   repository?: { type?: string; url?: string }
   engines?: { node?: string }
-  dsh?: { bundle?: { patch?: string } }
+  dsh?: { bundle?: { patch?: string }; compatibility?: { dshReleases?: Record<string, string> } }
   scripts?: Record<string, string>
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
@@ -116,13 +116,20 @@ describe('DSH community-market manifest compatibility', () => {
     expect(pkg.version).toMatch(EXACT_SEMVER)
   })
 
-  it('keeps the 0.2 support line and explicitly admits only tested 0.3 candidates', () => {
+  it('keeps the 0.2 support line and explicitly admits only tested 0.3 and 0.4 candidates', () => {
     // DSH reads the peer constraints with includePrerelease during startup.
     // A non-matching peer disables the plugin even when the peer is optional.
     const peers = pkg.peerDependencies ?? {}
     const dshPeers = Object.keys(peers).filter(name => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'))
     expect(dshPeers.length).toBeGreaterThan(10)
-    const candidates = '0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4 || 0.3.0-rc.5'
+    const candidates = '0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.1-alpha.1'
+    expect(pkg.dsh?.compatibility?.dshReleases).toEqual(
+      Object.fromEntries(candidates.split(' || ').map(version => [version, 'compatible'])),
+    )
+    const registry = JSON.parse(readFileSync(resolve(ROOT, 'dsh.plugin.json'), 'utf8'))
+    expect(registry.version).toBe(pkg.version)
+    expect(registry.engines.dsh).toBe('^0.2.2-rc.1 || ' + candidates)
+    expect(peers['@deepseek-ai/cordis']).toBe('^4.1.0 || 4.3.1-alpha.1')
     for (const name of dshPeers) {
       const expected = name === '@deepseek-ai/dsh-session-store'
         ? candidates

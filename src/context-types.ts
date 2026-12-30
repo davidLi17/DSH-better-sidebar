@@ -642,6 +642,14 @@ export interface SidebarSessionsService {
    * promote a hidden side thread into a top-level session.
    */
   fork?(opts: { sessionId: string; atSeq?: number; increaseTitle?: boolean }): Promise<string>
+  /** Newer clients retain a session binding just for this workspace action. */
+  using?<T>(
+    id: string,
+    options: { source: 'workspaceOperation' },
+    operation: (reference: {
+      binding: { session: { rename(title: string): Promise<{ ok: true } | { ok: false; error: { message: string } }> } }
+    }) => Promise<T>,
+  ): Promise<T>
   /**
    * Resolve the stable session binding of one listed session (mirror of the
    * runtime ISessions.binding); the saved-session rename uses the face's

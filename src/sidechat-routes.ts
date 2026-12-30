@@ -11,8 +11,8 @@
  * fenced away from subagent-origin identities (the api-remotes
  * agent-lookup ownership fence). No DSH source is touched:
  *
- * - creation uses the public AgentRegistry.create seam (the same one
- *   api-proxy's session.fork and the subagent fork provider use), with the
+ * - creation uses sessionData.create + agents.createFromData on newer
+ *   hosts and the original agents.create on older ones, with the
  *   parent's preset composition and provider/model selection so the child's
  *   first request shares the parent's token prefix (provider-side prefix
  *   cache reuse);
@@ -610,6 +610,34 @@ export function hostSidechatSurface(): SidebarSurfaceApi {
   return { foldSurface: modern.foldSurface, isSurfaceEligibleType }
 }
 
+type ThreadHandle = { agent: Agent; dispose(): Promise<void> }
+type SeedOptions = Pick<CreateAgentOptions, 'seed' | 'inheritedEventCount' | 'signal'>
+
+/** DSH 0.4 only accepts empty sessions in agents.create. Preserve the
+ *  plugin's exact seed (including its descriptor) in a writable SessionData.
+ *  createFromData takes ownership even on failure, so never retry creation. */
+async function createThread(ctx: Context, options: CreateAgentOptions): Promise<ThreadHandle> {
+  const agents = ctx.get('agents') as {
+    create(options: CreateAgentOptions): Promise<ThreadHandle>
+    createFromData?(data: unknown, start: Pick<CreateAgentOptions, 'agentOptions' | 'setup' | 'signal'>): Promise<ThreadHandle>
+  } | undefined
+  if (agents?.createFromData !== undefined) {
+    const sessionData = ctx.get('sessionData') as {
+      create(id: SessionId, meta: CreateAgentOptions['meta'], seed: SeedOptions): Promise<unknown>
+    } | undefined
+    if (sessionData?.create === undefined) {
+      throw new SidebarError('sidechat-error', 'the sessionData service is unavailable', 503)
+    }
+    const { sessionId, meta, seed, inheritedEventCount, signal, agentOptions, setup } = options
+    const data = await sessionData.create(sessionId, meta, { seed, inheritedEventCount, signal })
+    return agents.createFromData(data, { agentOptions, setup, signal })
+  }
+  if (agents?.create === undefined) {
+    throw new SidebarError('sidechat-error', 'the agents service is unavailable', 503)
+  }
+  return agents.create(options)
+}
+
 export function buildSidechatApi(ctx: Context, live?: AssistantLiveBuffer): SidechatRoutes {
   return {
     'sidechat.start': async (payload: unknown) => {
@@ -723,14 +751,11 @@ export function buildSidechatApi(ctx: Context, live?: AssistantLiveBuffer): Side
         setup,
         signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
       }
-      const agents = ctx.get('agents') as { create(options: CreateAgentOptions): Promise<{ agent: Agent; dispose(): Promise<void> }> } | undefined
-      if (agents?.create === undefined) {
-        throw new SidebarError('sidechat-error', 'the agents service is unavailable', 503)
-      }
-      let handle: { agent: Agent; dispose(): Promise<void> }
+      let handle: ThreadHandle
       try {
-        handle = await agents.create(options)
+        handle = await createThread(ctx, options)
       } catch (error) {
+        if (error instanceof SidebarError) throw error
         throw new SidebarError('sidechat-error', `thread creation failed: ${error instanceof Error ? error.message : String(error)}`, 500)
       }
       threadDisposers.set(childId, () => handle.dispose())

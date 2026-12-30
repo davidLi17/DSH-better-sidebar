@@ -16,12 +16,15 @@ const e2e = readFileSync(new URL('../scripts/e2e-common.sh', import.meta.url), '
 const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
 
 describe('DSH host baseline', () => {
-  it('keeps all DSH package peers and dev pins on the exact baseline', () => {
-    for (const [section, prefix] of [['peerDependencies', '^'], ['devDependencies', '']] as const) {
+  it('keeps dev pins exact and limits peers to the baseline and listed releases', () => {
+    const releases = Object.keys(pkg.dsh.compatibility.dshReleases)
+    for (const section of ['peerDependencies', 'devDependencies'] as const) {
       const entries = Object.entries(pkg[section]).filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
       expect(entries.length, section).toBeGreaterThan(0)
       for (const [name, version] of entries) {
-        expect(version, `${section}.${name}`).toBe(`${prefix}${baseline}`)
+        const floor = name === '@deepseek-ai/dsh-session-store' ? [] : [`^${baseline}`]
+        const expected = section === 'devDependencies' ? baseline : [...floor, ...releases].join(' || ')
+        expect(version, `${section}.${name}`).toBe(expected)
       }
     }
   })
